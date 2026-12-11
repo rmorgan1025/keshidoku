@@ -14,8 +14,21 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
+<script>
+  // apply the saved color scheme before the page paints, to avoid a flash
+  try {
+    var savedScheme = localStorage.getItem('keshidoku-scheme-v1');
+    if (savedScheme) document.documentElement.setAttribute('data-scheme', savedScheme);
+  } catch (e) {}
+</script>
 <style>
+  /* ── COLOR SCHEMES ───────────────────────────────────────────
+     Every color in the game comes from the variables below. This :root block
+     is the default scheme ("Midnight"). To make another scheme, add a block
+     like :root[data-scheme="daylight"] further down that overrides whichever
+     variables it wants, then list it in SCHEMES in the script. */
   :root {
+    color-scheme: dark;
     --bg: #1a1d23;
     --surface: #22262f;
     --cell-bg: #f5f4f0;
@@ -38,27 +51,32 @@
     --win-accent: #4aad6e;
     --ui-text: #cdd0d8;
     --ui-muted: #6b7080;
+    --ui-soft: #aab0c0;
     --btn-bg: #2e3240;
     --btn-hover: #3a3f52;
     --penalty-flash: #f5c8c8;
     --penalty-active: #c0392b;
     --text-gold: #b8860b;
+    --on-accent: #ffffff;           /* text on accent-colored buttons */
+    --knob: #ffffff;                /* toggle switch knob */
+    --shadow: rgba(0, 0, 0, 0.3);   /* shadow under the board */
+    --glow-rgb: 232, 185, 35;       /* glow when a box is completed (r, g, b) */
 
     box-sizing: border-box;
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
-  @media (prefers-color-scheme: light) {
-    :root {
-      --bg: #f0eff0;
-      --surface: #ffffff;
-      --border-box: #1a1d23;
-      --ui-text: #1a1d23;
-      --ui-muted: #6b7080;
-      --btn-bg: #e2e1e8;
-      --btn-hover: #d2d1d8;
-    }
+  :root[data-scheme="daylight"] {
+    color-scheme: light;
+    --bg: #f0eff0;
+    --surface: #ffffff;
+    --border-box: #1a1d23;
+    --ui-text: #1a1d23;
+    --ui-muted: #6b7080;
+    --ui-soft: #4f5466;
+    --btn-bg: #e2e1e8;
+    --btn-hover: #d2d1d8;
   }
 
   * { box-sizing: inherit; margin: 0; padding: 0; }
@@ -86,7 +104,7 @@
   #titleScreen {
     justify-content: center;
     min-height: 100vh;
-    gap: 36px;
+    gap: 28px;
     padding: 40px 16px;
   }
 
@@ -235,7 +253,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: #fff;
+    background: var(--knob);
     top: 3px;
     left: 3px;
     transition: left 0.2s;
@@ -249,6 +267,30 @@
     left: 23px;
   }
 
+  /* color scheme picker */
+  .scheme-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .scheme-btn {
+    flex: 1 1 0;
+    min-width: 96px;
+    padding: 10px 8px;
+    border: 1.5px solid transparent;
+    border-radius: 6px;
+    background: var(--btn-bg);
+    color: var(--ui-muted);
+    font-family: 'Georgia', serif;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .scheme-btn:hover { background: var(--btn-hover); color: var(--ui-text); }
+  .scheme-btn.selected { border-color: var(--accent); color: var(--ui-text); }
+
   /* start button */
   .start-btn {
     width: 100%;
@@ -257,7 +299,7 @@
     border: none;
     border-radius: 6px;
     background: var(--accent);
-    color: #fff;
+    color: var(--on-accent);
     font-family: 'Georgia', serif;
     font-size: 1rem;
     letter-spacing: 0.08em;
@@ -292,13 +334,13 @@
     font-size: 0.75rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: var(--ui-muted);
+    color: var(--ui-soft);
   }
 
   .error-count {
     font-size: 0.7rem;
     letter-spacing: 0.06em;
-    color: var(--ui-muted);
+    color: var(--ui-soft);
     font-family: 'Courier New', monospace;
   }
 
@@ -321,32 +363,17 @@
   .timer {
     font-family: 'Courier New', monospace;
     font-size: 1rem;
-    color: var(--ui-muted);
+    color: var(--ui-soft);
     min-width: 52px;
     text-align: right;
   }
-
-  .back-btn {
-    padding: 5px 12px;
-    border: none;
-    border-radius: 4px;
-    background: var(--btn-bg);
-    color: var(--ui-muted);
-    font-family: 'Georgia', serif;
-    font-size: 0.75rem;
-    cursor: pointer;
-    transition: background 0.15s, color 0.15s;
-    letter-spacing: 0.04em;
-  }
-
-  .back-btn:hover { background: var(--btn-hover); color: var(--ui-text); }
 
   /* board */
   .board-wrap {
     background: var(--surface);
     border-radius: 6px;
     padding: 12px;
-    box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+    box-shadow: 0 4px 24px var(--shadow);
   }
 
   .board {
@@ -409,9 +436,9 @@
     100% { transform: scale(1); }
   }
   @keyframes goldGlow {
-    0%   { box-shadow: inset 0 0 0 0 rgba(232, 185, 35, 0); }
-    35%  { box-shadow: inset 0 0 14px 4px rgba(232, 185, 35, 0.55); }
-    100% { box-shadow: inset 0 0 0 0 rgba(232, 185, 35, 0); }
+    0%   { box-shadow: inset 0 0 0 0 rgba(var(--glow-rgb), 0); }
+    35%  { box-shadow: inset 0 0 14px 4px rgba(var(--glow-rgb), 0.55); }
+    100% { box-shadow: inset 0 0 0 0 rgba(var(--glow-rgb), 0); }
   }
   @media (prefers-reduced-motion: reduce) {
     .cell.box-pop, .cell.box-pop .cell-value { animation: none; }
@@ -457,7 +484,7 @@
     transition: background 0.15s;
   }
   .note-btn:hover { background: var(--btn-hover); }
-  .note-btn.active { background: var(--accent); color: #fff; }
+  .note-btn.active { background: var(--accent); color: var(--on-accent); }
 
   .status {
     font-size: 0.82rem;
@@ -490,7 +517,40 @@
     cursor: pointer;
     transition: background 0.1s;
   }
-  .num-btn:hover { background: var(--accent); color: #fff; }
+  .num-btn:hover { background: var(--accent); color: var(--on-accent); }
+
+  /* Back to menu button shown under the number pad while playing */
+  .play-actions {
+    display: flex;
+    flex-direction: column;
+    width: min(80vw, 340px);
+    padding-bottom: 8px;
+  }
+
+  /* shown instead of the number pad once the puzzle is solved */
+  .win-actions {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    width: min(80vw, 340px);
+    padding-bottom: 8px;
+  }
+
+  .win-btn {
+    height: 56px;
+    border: none;
+    border-radius: 8px;
+    background: var(--btn-bg);
+    color: var(--ui-text);
+    font-family: 'Georgia', serif;
+    font-size: 1.1rem;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .win-btn:hover { background: var(--btn-hover); }
+  .win-btn.primary { background: var(--accent); color: var(--on-accent); }
+  .win-btn.primary:hover { background: var(--accent-hover); }
 </style>
 </head>
 <body>
@@ -519,6 +579,11 @@
     </div>
   </div>
 
+  <div class="title-section">
+    <div class="title-section-label">Color scheme</div>
+    <div class="scheme-row" id="schemeRow"></div>
+  </div>
+
   <button class="start-btn" id="startBtn">Start puzzle</button>
 
 </div>
@@ -534,7 +599,6 @@
     </div>
     <div class="game-topbar-right">
       <span class="timer" id="timer">0:00</span>
-      <button class="back-btn" id="backBtn">New puzzle</button>
     </div>
   </div>
 
@@ -548,6 +612,15 @@
   </div>
 
   <div class="numpad" id="numpad"></div>
+
+  <div class="play-actions" id="playActions">
+    <button class="win-btn" id="playMenuBtn">Back to menu</button>
+  </div>
+
+  <div class="win-actions" id="winActions">
+    <button class="win-btn primary" id="newGameBtn">New game</button>
+    <button class="win-btn" id="menuBtn">Back to menu</button>
+  </div>
 
 </div>
 
@@ -1093,6 +1166,7 @@ function inputDigit(n) {
       document.getElementById('status').textContent =
         `Solved! ${mins > 0 ? mins + 'm ' : ''}${secs}s · ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`;
       document.getElementById('status').className = 'status win';
+      setWinActions(true);
     }
   }
 
@@ -1127,6 +1201,7 @@ function showScreen(id) {
 function goToTitle() {
   currentGen++; // ignore any puzzle still being generated
   stopTimer();
+  setWinActions(false);
   loadStats();
   // reset note mode for next game
   noteMode = false;
@@ -1137,9 +1212,20 @@ function goToTitle() {
   showScreen('titleScreen');
 }
 
+// After a win the number pad is swapped for New game / Back to menu buttons.
+function setWinActions(show) {
+  document.getElementById('numpad').style.display = show ? 'none' : '';
+  document.getElementById('playActions').style.display = show ? 'none' : '';
+  document.getElementById('winActions').style.display = show ? 'flex' : '';
+}
+
 function startGame() {
   won = false;
   selected = -1;
+  setWinActions(false);
+  noteMode = false;
+  document.getElementById('noteBtn').classList.remove('active');
+  document.getElementById('noteBtn').textContent = '✏ Notes';
   penaltyMode = penaltyIntent;
   errorCount = 0;
   updateErrorCount();
@@ -1223,6 +1309,49 @@ document.addEventListener('keydown', e => {
 });
 
 // ─────────────────────────────────────────────
+// COLOR SCHEMES
+// A scheme is a block of CSS variables in the stylesheet (:root for the
+// default, :root[data-scheme="id"] for the others). To add one, write its
+// block there and list it below.
+// ─────────────────────────────────────────────
+
+const SCHEMES = [
+  { id: 'midnight', name: 'Midnight' },   // the default: plain :root values
+  { id: 'daylight', name: 'Daylight' },
+];
+const SCHEME_KEY = 'keshidoku-scheme-v1';
+
+function applyScheme(id) {
+  if (!SCHEMES.some(sc => sc.id === id)) id = SCHEMES[0].id;
+  document.documentElement.setAttribute('data-scheme', id);
+  // keep the phone's browser bar in step with the page background
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta && bg) meta.setAttribute('content', bg);
+  document.querySelectorAll('.scheme-btn').forEach(b =>
+    b.classList.toggle('selected', b.dataset.scheme === id));
+}
+
+function buildSchemePicker() {
+  const row = document.getElementById('schemeRow');
+  SCHEMES.forEach(sc => {
+    const btn = document.createElement('button');
+    btn.className = 'scheme-btn';
+    btn.dataset.scheme = sc.id;
+    btn.textContent = sc.name;
+    btn.addEventListener('click', () => {
+      soundPlunk();
+      applyScheme(sc.id);
+      try { localStorage.setItem(SCHEME_KEY, sc.id); } catch (e) {}
+    });
+    row.appendChild(btn);
+  });
+  let saved = null;
+  try { saved = localStorage.getItem(SCHEME_KEY); } catch (e) {}
+  applyScheme(saved);
+}
+
+// ─────────────────────────────────────────────
 // INIT
 // ─────────────────────────────────────────────
 
@@ -1230,13 +1359,19 @@ document.getElementById('startBtn').addEventListener('click', () => {
   soundBoxComplete();
   startGame();
 });
-document.getElementById('backBtn').addEventListener('click', goToTitle);
+document.getElementById('playMenuBtn').addEventListener('click', goToTitle);
+document.getElementById('menuBtn').addEventListener('click', goToTitle);
+document.getElementById('newGameBtn').addEventListener('click', () => {
+  soundBoxComplete();
+  startGame();   // same difficulty and time-penalty setting as the game just finished
+});
 document.getElementById('noteBtn').addEventListener('click', toggleNoteMode);
 
 buildBoardDOM();
 buildDiffGrid();
 buildPenaltyToggle();
 buildNumpad();
+buildSchemePicker();
 
 // ─────────────────────────────────────────────
 // STATS / PERSISTENCE
