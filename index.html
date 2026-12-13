@@ -769,9 +769,9 @@ const DIFFICULTIES = [
 ];
 
 const MODES = [
-  { id: 'time',    name: 'Time',    desc: 'Each mistake adds a minute' },
-  { id: 'survival', name: 'Survival', desc: 'Finish without making three mistakes' },
-  { id: 'zen',     name: 'Zen',     desc: 'No checking, no clock' },
+  { id: 'time',    name: 'Time',    desc: 'Time trial, +1 minute per mistake' },
+  { id: 'survival', name: 'Survival', desc: "Three strikes, you're out" },
+  { id: 'zen',     name: 'Zen',     desc: 'No clock, no validation, just you' },
 ];
 const MAX_CHANCES = 3;
 
@@ -1200,7 +1200,7 @@ function winGame() {
   let text = 'Solved!';
   if (mode === 'time') text = `Solved! ${time} · ${errorCount} ${errorCount === 1 ? 'error' : 'errors'}`;
   if (mode === 'survival') {
-    const made = ['No mistakes made', 'One mistake made', 'Two mistakes made'][chancesUsed] || `${chancesUsed} mistakes made`;
+    const made = ['Perfect', 'One mistake made', 'Two mistakes made'][chancesUsed] || `${chancesUsed} mistakes made`;
     text = `Solved! ${time} · ${continuedAfterLoss ? 'not counted' : made}`;
   }
   const statusEl = document.getElementById('status');
@@ -1267,7 +1267,7 @@ function afterZenChange() {
   } else if (grid.every((c, i) => c.value === solution[i])) {
     winGame();
   } else {
-    statusEl.textContent = "Not quite. Something's off.";
+    statusEl.textContent = checkWrong.size === 1 ? '1 cell is wrong' : `${checkWrong.size} cells are wrong`;
     statusEl.className = 'status';
   }
 }
