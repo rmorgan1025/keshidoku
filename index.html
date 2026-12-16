@@ -1237,7 +1237,7 @@ function inputDigit(n) {
 
   if (noteMode) {
     if (cell.value !== 0) return;
-    if (cell.notes.has(n)) { cell.notes.delete(n); soundErase(); }
+    if (cell.notes.has(n)) { cell.notes.delete(n); soundTick(); }
     else { cell.notes.add(n); soundScratch(); }
     render();
     return;
@@ -1444,7 +1444,7 @@ function buildModeGrid() {
     card.dataset.mode = m.id;
     card.innerHTML = `<div class="mode-name">${m.name}</div><div class="mode-desc">${m.desc}</div>`;
     card.addEventListener('click', () => {
-      soundScratch();
+      soundPlunk();
       modeIntent = m.id;
       document.querySelectorAll('.mode-card').forEach(c =>
         c.classList.toggle('selected', c.dataset.mode === m.id));
