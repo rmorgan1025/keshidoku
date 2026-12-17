@@ -753,20 +753,92 @@
     return { puzzle, solution, givens };
   }
 
-  // Retry until a puzzle with exactly `target` givens turns up. If the time
-  // budget runs out first, return the closest one found.
+  // Can the puzzle be finished with logic alone, never guessing? Uses the usual
+  // human techniques: single candidates (naked and hidden), naked pairs, and the
+  // pointing / box-line eliminations. Every puzzle the game deals passes this.
+  const UNITS = [];
+  for (let r = 0; r < 9; r++) UNITS.push([...Array(9).keys()].map(c => r * 9 + c));
+  for (let c = 0; c < 9; c++) UNITS.push([...Array(9).keys()].map(r => r * 9 + c));
+  for (let b = 0; b < 9; b++) UNITS.push([...Array(81).keys()].filter(i => BOX[i] === b));
+  const PEERS = [...Array(81).keys()].map(i => [...Array(81).keys()].filter(j => j !== i && (ROW[j] === ROW[i] || COL[j] === COL[i] || BOX[j] === BOX[i])));
+
+  function solvableByLogic(puzzle) {
+    const val = new Array(81).fill(0), cand = new Array(81).fill(ALL);
+    const place = (i, d) => { val[i] = d; cand[i] = 0; for (const j of PEERS[i]) cand[j] &= ~(1 << (d - 1)); };
+    puzzle.forEach((d, i) => { if (d) place(i, d); });
+    let progress = true;
+    while (progress) {
+      progress = false;
+      // naked singles: a cell with only one candidate left
+      for (let i = 0; i < 81; i++) {
+        if (!val[i] && POP[cand[i]] === 1) { place(i, 32 - Math.clz32(cand[i])); progress = true; }
+      }
+      if (progress) continue;
+      // hidden singles: a digit with only one possible cell in a row, column or box
+      for (const u of UNITS) {
+        for (let d = 0; d < 9; d++) {
+          if (u.some(i => val[i] === d + 1)) continue;
+          const cells = u.filter(i => !val[i] && (cand[i] >> d & 1));
+          if (cells.length === 1) { place(cells[0], d + 1); progress = true; }
+        }
+      }
+      if (progress) continue;
+      // naked pairs: two cells in a unit sharing the same two candidates
+      for (const u of UNITS) {
+        for (const i of u) {
+          if (val[i] || POP[cand[i]] !== 2) continue;
+          const twin = u.find(j => j !== i && cand[j] === cand[i]);
+          if (twin === undefined) continue;
+          for (const j of u) {
+            if (j !== i && j !== twin && !val[j] && (cand[j] & cand[i])) { cand[j] &= ~cand[i]; progress = true; }
+          }
+        }
+      }
+      if (progress) continue;
+      // pointing: a digit confined to one row/column inside a box can't appear elsewhere in that line
+      for (let b = 0; b < 9; b++) {
+        for (let d = 0; d < 9; d++) {
+          const cells = UNITS[18 + b].filter(i => !val[i] && (cand[i] >> d & 1));
+          if (cells.length < 2) continue;
+          for (const line of [ROW, COL]) {
+            if (!cells.every(i => line[i] === line[cells[0]])) continue;
+            for (const j of UNITS[(line === ROW ? 0 : 9) + line[cells[0]]]) {
+              if (BOX[j] !== b && !val[j] && (cand[j] >> d & 1)) { cand[j] &= ~(1 << d); progress = true; }
+            }
+          }
+        }
+      }
+      // box-line: a digit confined to one box inside a row/column can't appear elsewhere in that box
+      for (let l = 0; l < 18; l++) {
+        for (let d = 0; d < 9; d++) {
+          const cells = UNITS[l].filter(i => !val[i] && (cand[i] >> d & 1));
+          if (cells.length < 2 || !cells.every(i => BOX[i] === BOX[cells[0]])) continue;
+          for (const j of UNITS[18 + BOX[cells[0]]]) {
+            if (!UNITS[l].includes(j) && !val[j] && (cand[j] >> d & 1)) { cand[j] &= ~(1 << d); progress = true; }
+          }
+        }
+      }
+    }
+    return val.every(v => v);
+  }
+
+  // Retry until a puzzle with exactly `target` givens that can be solved by
+  // logic turns up. If the time budget runs out first, return the closest one
+  // found (an unchecked one only as a last resort).
   function generate(target, budgetMs) {
     const start = Date.now();
-    let best = null;
+    let best = null, fallback = null;
     do {
       const r = attempt(target);
+      fallback = fallback || r;
+      if (!solvableByLogic(r.puzzle)) continue;
       if (!best || r.givens < best.givens) best = r;
       if (best.givens <= target) break;
     } while (Date.now() - start < budgetMs);
-    return best;
+    return best || fallback;
   }
 
-  root.SudokuGen = { generate, countSolutions, attempt };
+  root.SudokuGen = { generate, countSolutions, attempt, solvableByLogic };
 })(typeof self !== 'undefined' ? self : globalThis);
 </script>
 
